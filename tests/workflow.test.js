@@ -138,3 +138,18 @@ test('source and target access fail closed',async () => {
   jira.hidden = '1';
   assert.deepEqual((await call('getPolicyPanel',{},'2')).linked,[]);
 });
+
+test('fresh installation initializes an arbitrary policy independently of other installations', async () => {
+  const site = () => {
+    const db = new Map();
+    const store = { get:k => db.get(k), set:(k,v) => db.set(k,v), sources:async () => [] };
+    const jira = { issue:async id => ({ id, key:'TEAMX-937' }), requireEdit() {} };
+    return (method,payload) => run(method, { context:{accountId:'new-editor',extension:{issue:{id:'54321'}}},payload },jira,store);
+  };
+  const first = site();
+  const second = site();
+  assert.equal((await first('getPolicyPanel')).version,undefined);
+  await first('initializePolicy',{limit:90});
+  assert.equal((await first('getPolicyPanel')).baseline,90);
+  assert.equal((await second('getPolicyPanel')).version,undefined);
+});

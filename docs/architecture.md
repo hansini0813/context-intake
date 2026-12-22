@@ -12,7 +12,7 @@ The required edit permissions depend on the operation as described below. No sep
 
 Preview reads the saved baseline and declarations, checks target visibility in groups of four and calls the pure impact engine. Equal limits are inclusive. Unknown values require clarification. Failed reads stay unavailable. No Jira or storage writes occur during simulation.
 
-## Phase 2 publication and reviews
+## Policy publication and reviews
 
 The original v1 record becomes the first history entry on publish. The policy key now holds the current limit, append-only revision history and historical review records. A KVS transaction writes that aggregate and a revision key together. Publication recomputes impact under a per-policy FAIL_IF_EXISTS lease, checks source Edit Issues and requires visibility of every target. The preview digest binds source, version, proposal and ordered declarations. Unchanged values and mismatches are rejected. The digest is a freshness check, not an authorization credential.
 
@@ -22,7 +22,7 @@ The target panel queries dependency slots by prefix across the installation, fol
 
 Review identifiers combine source ID, version and target ID. The review's implicit initial notice is PENDING. Separate notice keys store POSTED with Jira comment ID, FAILED or DELIVERY_UNCERTAIN. Browser orchestration invokes one resolver per new notice after commit. Closing the tab may leave pending notices. A source editor needs target visibility and ADD_COMMENTS to post using their Jira identity. Each attempt claims the review, records uncertainty before posting ADF, and includes a random marker with no policy identifier. Retry searches visible comments first. If no match is found an explicit retry can repost. Delayed, hidden, deleted or edited comments can cause duplicates. A posted comment does not establish email delivery, acknowledgment or approval. No mentions are added.
 
-The historical Phase 1 read-only description above applies to simulation. Only explicit publication and notice retries write Jira comments. No automatic Jira change monitoring runs.
+Only explicit publication and notice retries write Jira comments. No automatic Jira change monitoring runs.
 
 ## Read-only Rovo actions
 
@@ -32,7 +32,7 @@ The manifest registers context-governance and three GET functions in src/assista
 - preview-retention compares the current maximum against the supplied limit. Stored reviews remain historical and separate from projected impacts.
 - project-obligations uses the existing dependency query and returns only the requested target from accessible policies.
 
-Answers can be incomplete when permissions change, indexes lag or Rovo truncates context. The action result excludes preview tokens, comment markers, registration account IDs and resolution notes. Issue links use the authorized single-site hostname. Change that constant for another installation. Jira write scope remains necessary for Phase 2 only. Logs record the action category and success flag without the question or record details. No external model service is configured.
+Answers can be incomplete when permissions change, indexes lag or Rovo truncates context. The action result excludes preview tokens, comment markers, registration account IDs and resolution notes. The assistant derives issue links from the current Jira response. It omits URLs if no trusted Jira Cloud origin is available. Only comment delivery requires the Jira write scope. Logs record the action category and success flag without the question or record details. No external model service is configured.
 
 ## Optional discovery
 

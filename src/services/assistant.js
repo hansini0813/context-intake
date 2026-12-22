@@ -1,11 +1,17 @@
 const { run } = require('./policy');
 const { days, impact } = require('../domain/impact');
 
-// This installation targets one customer. Construct links only from keys
-// returned by Jira, never from URLs or hostnames supplied by the model.
+// Only Jira's authenticated response can supply the installation origin.
+// If Jira supplies a gateway URL instead, return the key without a broken link.
 function reference(issue) {
-  return { key: issue.key, summary: issue.summary, assignee: issue.assignee,
-    url: 'https://one-atlas-s5e3z.atlassian.net/browse/' + encodeURIComponent(issue.key) };
+  const result = { key: issue.key, summary: issue.summary, assignee: issue.assignee };
+  if (typeof issue.self === 'string' && URL.canParse(issue.self)) {
+    const base = new URL(issue.self);
+    if (base.protocol === 'https:' && base.hostname.endsWith('.atlassian.net') && !base.port) {
+      result.url = new URL('/browse/' + encodeURIComponent(issue.key), base.origin).href;
+    }
+  }
+  return result;
 }
 
 function revision(entry) {
@@ -69,7 +75,9 @@ async function answer(kind, payload, context, jira, store) {
           panel.baseline, row.declaredRetentionDays, row.lifecycleStage);
         projects.push({ ...reference(row.target), lifecycle: row.lifecycleStage,
           declaredDays: row.declaredRetentionDays, classification: assessment.classification,
-          explanation: assessment.reason, nextAction: assessment.recommendedAction, reviews });
+          explanation: kind === 'preview' ? assessment.reason : assessment.reason
+            .replace('the proposal', 'the current limit').replace('baseline', 'previous limit'),
+          nextAction: assessment.recommendedAction, reviews });
       }
       if (kind === 'obligations' && !projects.length) continue;
       result.policies.push({ policy: reference(panel.source), current: revision(panel.history.at(-1)),

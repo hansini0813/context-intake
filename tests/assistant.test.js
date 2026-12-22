@@ -14,7 +14,7 @@ function fixture() {
   const jira = { async issue(key) {
     const id = key.replace('ABC-','');
     if (id === jira.hidden) throw Error('secret');
-    return { id, key:'ABC-'+id, summary:'Project '+id, assignee:'Owner '+id };
+    return { id, self: jira.self, key:'ABC-'+id, summary:'Project '+id, assignee:'Owner '+id };
   }, postNotice: () => assert.fail('write') };
   const store = { get: async key => db.get(key), sources: async () => ['1'], set: () => assert.fail('write') };
   const ask = (kind,input={},ctx={accountId:'viewer'}) => answer(kind,{issueKey:'ABC-1',...input},ctx,jira,store);
@@ -74,4 +74,16 @@ test('Forge function principal authorizes reads, simulated payload context canno
   const principal = { accountId:'viewer' };
   assert.equal((await ask('status',{}, {principal})).ok,true);
   assert.equal((await ask('status',{context:{principal}}, {})).ok,false);
+});
+
+test('Jira supplies the current tenant for all Rovo links and missing origins fail closed', async () => {
+  const { ask, jira } = fixture();
+  for (const site of ['north-test','south-test']) {
+    jira.self = 'https://' + site + '.atlassian.net/rest/api/3/issue/1';
+    const result = await ask('status',{siteUrl:'https://other.example'});
+    assert.equal(result.issue.url,'https://' + site + '.atlassian.net/browse/ABC-1');
+    assert.equal(result.policies[0].projects[0].url,'https://' + site + '.atlassian.net/browse/ABC-2');
+  }
+  jira.self = 'https://fake.atlassian.net.example/issue/1';
+  assert.equal((await ask('status')).issue.url,undefined);
 });

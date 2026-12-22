@@ -50,3 +50,10 @@ Thumbs.db
 
 
 /.forge/
+
+# Local environment and authentication files
+.env
+.env.*
+!.env.example
+.npmrc
+coverage/

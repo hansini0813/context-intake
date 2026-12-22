@@ -18,7 +18,7 @@ const outcomes = {
 
 function priority(row) {
   const review = ['NEWLY_AFFECTED', 'EXISTING_CONFLICT'].includes(row.classification);
-  return review ? (row.lifecycleStage === 'RELEASED' ? 0 : 1) : 2;
+  return review ? (row.lifecycleStage === 'RELEASED' ? 0 : 1) : ['INSUFFICIENT_DATA', 'UNAVAILABLE'].includes(row.classification) ? 2 : 3;
 }
 
 // Stacked cards let long summaries and recommendations wrap in narrow panels.
@@ -33,7 +33,7 @@ function Dashboard({ panel }) {
           <Lozenge key={code} appearance={appearance}>{label + ' · ' + rows.filter(row => row.classification === code).length}</Lozenge>)}
       </Inline>
     </Stack>}
-    {!rows.length && <Text>No projects yet. Check a Jira key below to register the first dependency.</Text>}
+    {!rows.length && <Text>Start with a Teamwork Graph search below or enter an existing project issue key.</Text>}
     {/* Native UI Kit can lose moved children when sorting keyed cards.
         Each slot is stateless and always renders its current row in full. */}
     {[...rows].sort((a, b) => priority(a) - priority(b)).map((row, index) => {
@@ -80,13 +80,18 @@ function App() {
     setBusy(true);
     invalidate();
     if (method === 'getPolicyPanel') {
+      setKey('');
+      setStage('');
+      setUnknown(false);
+      setDays('');
+      setLimit('');
       setPanel(null);
       setTarget(null);
     }
     try {
       const result = await invoke(method, payload);
       if (!result.ok) {
-        if (method !== 'lookupIssue') setPanel(null);
+        if (!['lookupIssue', 'resolve', 'registerDependency'].includes(method)) setPanel(null);
         setNotice({ appearance: 'error', text: result.error, lookup: method === 'lookupIssue' });
         return;
       }
@@ -153,13 +158,14 @@ function App() {
     {notice && !notice.lookup && <SectionMessage appearance={notice.appearance}><Text>{notice.text}</Text></SectionMessage>}
     {panel && <Stack space="space.150">
       <Text><Strong>{panel.source.key} · {panel.source.summary}</Strong></Text>
+      {exists && <Heading size="small">Baseline v{panel.version} · Maximum {panel.baseline} days</Heading>}
+      {panel.rows?.some(row => !row.target) && <SectionMessage appearance="warning"><Text>Some issues are unavailable. Review totals cover visible projects only. Refresh before publishing.</Text></SectionMessage>}
       <Workflow panel={panel} busy={busy} request={request} />
       {(exists || !panel.linked.length) && <Stack space="space.150">
       {exists ? <Stack space="space.050">
-        <Heading size="small">{panel.title}</Heading>
-        <Text>Baseline v{panel.version} · Maximum {panel.baseline} days</Text>
-        <Text>Simulate a change without editing the baseline or Jira. Refresh to check for other users’ changes.</Text>
-      </Stack> : <Text>Record the maximum AI log retention for this issue to assess dependent projects. This sets a recorded baseline for previews.</Text>}
+        <Heading size="small">Preview a retention change</Heading>
+        <Text>Preview leaves Jira and the baseline unchanged. Review the results before choosing Publish Change.</Text>
+      </Stack> : <Text>Is this the policy issue? Enter the current maximum AI log retention below. For a dependent project, register its key from the policy issue first, then refresh here.</Text>}
       <Stack space="space.050">
         <Label labelFor="limit">{exists ? 'Proposed maximum (days)' : 'Baseline maximum (days)'}</Label>
         <Textfield id="limit" value={limit} isDisabled={busy} onChange={e => { invalidate(); setLimit(e.target.value); }} />
@@ -182,7 +188,7 @@ function App() {
           setKey(candidate);
           request('lookupIssue', { key: candidate });
         }} />
-        <Text>ContextIntake stores up to 20 dependencies per policy. No Jira link is created.</Text>
+        <Text>Or check a Jira key from any space. Up to 20 projects per policy. Only ContextIntake stores this relationship.</Text>
         <Stack space="space.050">
           <Label labelFor="key">Existing Jira issue key</Label>
           <Textfield id="key" value={key} isDisabled={busy} onChange={e => {

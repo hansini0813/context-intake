@@ -19,9 +19,9 @@ async function read(path) {
 }
 
 export async function issue(ref) {
-  const { id, key, fields } = await read(route`/rest/api/3/issue/${ref}?fields=summary,status,assignee,project`);
+  const { id, key, fields, self } = await read(route`/rest/api/3/issue/${ref}?fields=summary,status,assignee,project`);
   if (!id || !key || !fields) throw new InputError('Incomplete issue response. Retry.');
-  return { id, key, summary: fields.summary, project: fields.project.name, projectId: fields.project.id,
+  return { id, key, self, summary: fields.summary, project: fields.project.name, projectId: fields.project.id,
     status: fields.status.name, assignee: fields.assignee?.displayName || 'Unassigned' };
 }
 

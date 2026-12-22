@@ -12,7 +12,7 @@ export function Publication({ panel, busy, request }) {
       <Heading size="small">Publish v{panel.version + 1}</Heading>
       <Text>Replace v{panel.version} ({panel.baseline} days) with {panel.proposed} days. New review and clarification requests create Jira comments. Existing matching conflicts keep their open review.</Text>
       <Text>Assignees appear above. Unassigned projects need an owner. Comments follow Jira notification settings.</Text>
-      <Label labelFor="reason">Reason for change (required)</Label>
+      <Label labelFor="reason">Reason for change (1–500 characters)</Label>
       <Textfield id="reason" value={reason} isDisabled={busy} onChange={e => { setReason(e.target.value); setConfirmed(false); }} />
       <Checkbox label="Confirm publication and Jira comments" isDisabled={busy || !reason.trim()}
         isChecked={confirmed} onChange={() => setConfirmed(!confirmed)} />
@@ -22,9 +22,10 @@ export function Publication({ panel, busy, request }) {
   </Box>;
 }
 
-function Task({ review, request, busy }) {
+function Task({ review, request, busy, limit }) {
   const [notes, setNotes] = useState('');
   const [days, setDays] = useState('');
+  const validDays = /^\d{1,4}$/.test(days) && Number(days) <= limit;
   const { policyId, id: reviewId, status } = review;
   return <Box padding="space.150" backgroundColor="color.background.neutral">
     <Stack space="space.100">
@@ -36,9 +37,10 @@ function Task({ review, request, busy }) {
         <Text>Keep this open if an exception or further work is needed. Resolution updates the declaration and does not certify compliance.</Text>
         <Label labelFor={'days-' + reviewId}>Updated retention (days)</Label>
         <Textfield id={'days-' + reviewId} value={days} isDisabled={busy} onChange={e => setDays(e.target.value)} />
-        <Label labelFor={'notes-' + reviewId}>Resolution notes</Label>
+        {!validDays && <Text>Enter 0 to {limit} whole days to resolve this review.</Text>}
+        <Label labelFor={'notes-' + reviewId}>Resolution notes (1–500 characters)</Label>
         <Textfield id={'notes-' + reviewId} value={notes} isDisabled={busy} onChange={e => setNotes(e.target.value)} />
-        <Button appearance="primary" isDisabled={busy || !notes.trim() || notes.length > 500 || !/^\d{1,4}$/.test(days)}
+        <Button appearance="primary" isDisabled={busy || !notes.trim() || notes.length > 500 || !validDays}
           onClick={() => request('resolve', { policyId, reviewId, notes, days })}>Resolve review</Button>
       </Stack>}
       {review.notes && <Text>{review.notes} · {review.value} days</Text>}
@@ -48,14 +50,16 @@ function Task({ review, request, busy }) {
 
 export function Workflow({ panel, busy, request }) {
   const [expanded, setExpanded] = useState(false);
-  const reviews = panel.reviews || [];
+  // Keep outstanding operational work visible before closed history.
+  const rank = r => r.status === 'RESOLVED' ? 2 : r.instruction.startsWith('Operational') ? 0 : 1;
+  const reviews = [...(panel.reviews || [])].sort((a,b) => rank(a) - rank(b));
   const completed = reviews.filter(r => r.status === 'RESOLVED').length;
   return <Stack space="space.150">
     {panel.linked.map(({ origin, version, limit, reviews }) => <Stack key={origin.id} space="space.100">
       <Heading size="small">{origin.key} · {origin.summary}</Heading>
       <Text>Current v{version} · Maximum {limit} days</Text>
       {!reviews.length && <Text>No reviews requested.</Text>}
-      {reviews.map(review => <Task key={review.id} review={review} busy={busy} request={request} />)}
+      {reviews.map(review => <Task limit={limit} key={review.id} review={review} busy={busy} request={request} />)}
     </Stack>)}
     {panel.version && <Stack space="space.100">
       <Inline><Button onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide history' : 'Policy history'}</Button></Inline>
@@ -64,7 +68,7 @@ export function Workflow({ panel, busy, request }) {
         <Text>{entry.publishedAt} · {entry.author}</Text>
       </Stack>)}
       {reviews.length > 0 && <Heading size="small">Reviews · {completed} of {reviews.length} resolved</Heading>}
-      {reviews.map(r => <Box key={r.id} backgroundColor="color.background.neutral" padding="space.100">
+      {reviews.map((r, index) => <Box key={index} backgroundColor="color.background.neutral" padding="space.100">
         <Stack space="space.050">
           <Text><Strong>{r.target.key} · {r.target.summary}</Strong></Text>
           <Text>v{r.version} · {r.status === 'RESOLVED'
